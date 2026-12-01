@@ -20,6 +20,7 @@ public class Wishlist
     [MaxLength(200, ErrorMessage = "Item name cannot exceed 200 characters.")]
     public string Item { get; set; } = string.Empty;
 
+    [Column("Reserved")]
     public bool IsReserved { get; set; } = false;
 
     [Required(ErrorMessage = "Please enter a list name.")]
