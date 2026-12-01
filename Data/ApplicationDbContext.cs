@@ -9,4 +9,5 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 {
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
     public DbSet<UserLike> UserLikes { get; set; } = null!;
+    public DbSet<Wishlist> Wishlist { get; set; } = null!;
 }
