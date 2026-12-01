@@ -1,4 +1,5 @@
 @page "/CreateList"
+@rendermode InteractiveServer
 @using CSE325_Sevens.Data
 @using Microsoft.AspNetCore.Authorization
 @using System.Security.Claims
@@ -12,6 +13,12 @@
 <h1>Create A Wish List</h1>
 
 <div class="col-md-4">
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger" role="alert">
+            @errorMessage
+        </div>
+    }
     <EditForm Model="@wishlist" OnValidSubmit="@HandleValidSubmit">
         <DataAnnotationsValidator />
         <ValidationSummary />
@@ -24,7 +31,7 @@
         
         <div class="form-group">
             <label for="priority">Priority</label>
-            <InputNumber id="priority" @bind-Value="wishlist.Priority" class="form-control p-2" />
+            <InputNumber id="priority" @bind-Value="wishlist.Priority" class="form-control p-2" min="1" max="5" />
             <ValidationMessage For="@(() => wishlist.Priority)" />
         </div>
         
@@ -34,12 +41,16 @@
             <ValidationMessage For="@(() => wishlist.ListName)" />
         </div>
         
-        <button type="submit" class="btn btn-primary mt-3">Create</button>
+        <button type="submit" class="btn btn-primary mt-3"disabled="@isSubmitting">
+            @(isSubmitting ? "Creating..." : "Create")
+        </button>
     </EditForm>
 </div>
 
 @code {
-    private Wishlist wishlist = new Wishlist();
+    private Wishlist wishlist = new Wishlist { Priority = 3 };
+    private string? errorMessage;
+    private bool isSubmitting = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -51,9 +62,30 @@
 
     private async Task HandleValidSubmit()
     {
-        DbContext.Wishlist.Add(wishlist);
-        await DbContext.SaveChangesAsync();
 
-        Navigation.NavigateTo("/");
+        if (string.IsNullOrEmpty(wishlist.UserId))
+        {
+            errorMessage = "Unable to verify your user session. Please log in again.";
+            return;
+        }
+
+        try
+        {
+            isSubmitting = true;
+            errorMessage = null;
+            DbContext.Wishlist.Add(wishlist);
+            await DbContext.SaveChangesAsync();
+
+            Navigation.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error saving wishlist: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+
     }
 }
