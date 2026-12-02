@@ -76,7 +76,7 @@
             DbContext.Wishlist.Add(wishlist);
             await DbContext.SaveChangesAsync();
 
-            Navigation.NavigateTo("/");
+            Navigation.NavigateTo("/auth");
         }
         catch (Exception ex)
         {
