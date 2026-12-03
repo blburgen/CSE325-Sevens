@@ -1,0 +1,122 @@
+@page "/EditItem/{Id:int}"
+@rendermode InteractiveServer
+
+@using CSE325_Sevens.Data
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+@attribute [Authorize]
+@inject ApplicationDbContext DbContext
+@inject NavigationManager Navigation
+
+<PageTitle>Edit A Wish List Item</PageTitle>
+
+<h1>Edit A Wish List Item</h1>
+
+<div class="col-md-4">
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger" role="alert">
+            @errorMessage
+        </div>
+    }
+    @if (wishlist is null && string.IsNullOrEmpty(errorMessage))
+    {
+        <p><em>Loading item...</em></p>
+    }
+    else if (wishlist is not null)
+    {
+        <EditForm Model="@wishlist" OnValidSubmit="@HandleValidSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            
+            <div class="form-group">
+                <label for="item">Item</label>
+                <InputText id="item" @bind-Value="wishlist.Item" class="form-control p-2" />
+                <ValidationMessage For="@(() => wishlist.Item)" />
+            </div>
+            
+            <div class="form-group">
+                <label for="priority">Priority</label>
+                <InputNumber id="priority" @bind-Value="wishlist.Priority" class="form-control p-2" min="1" max="5" />
+                <ValidationMessage For="@(() => wishlist.Priority)" />
+            </div>
+            
+            <div class="form-group">
+                <label for="listName">List name</label>
+                <InputText id="listName" @bind-Value="wishlist.ListName" class="form-control p-2" />
+                <ValidationMessage For="@(() => wishlist.ListName)" />
+            </div>
+            
+            <button type="submit" class="btn btn-primary mt-3" disabled="@isSubmitting">
+                @(isSubmitting ? "Saving..." : "Save Changes")
+            </button>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private Wishlist? wishlist;
+    private string? errorMessage;
+    private bool isSubmitting = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthStateTask is null)
+        {
+            errorMessage = "Authentication state is unavailable.";
+            return;
+        }
+
+        var authState = await AuthStateTask;
+        var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId))
+        {
+            errorMessage = "Unable to verify your user session. Please log in again.";
+            return;
+        }
+
+        // FindAsync looks up directly by primary key without LINQ ambiguity
+        var item = await DbContext.Wishlist.FindAsync(Id);
+
+        if (item is null || item.UserId != userId)
+        {
+            errorMessage = "Item not found or you do not have permission to edit it.";
+            return;
+        }
+
+        wishlist = item;
+    }
+
+    private async Task HandleValidSubmit()
+    {
+
+        if (wishlist is null) return;
+
+        try
+        {
+            isSubmitting = true;
+            errorMessage = null;
+
+            // Update the existing entity instead of adding a new one
+            DbContext.Wishlist.Update(wishlist);
+            await DbContext.SaveChangesAsync();
+
+            Navigation.NavigateTo("/auth");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error updating wishlist: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+
+    }
+}
