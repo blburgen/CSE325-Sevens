@@ -32,15 +32,10 @@
 
     <form @onsubmit="SearchPeopleAsync" @onsubmit:preventDefault>
         <div class="input-group mb-3">
-            <input class="form-control"
-                   type="search"
-                   placeholder="Enter a username..."
-                   @bind="searchTerm"
+            <input class="form-control" type="search" placeholder="Enter a username..." @bind="searchTerm"
                    @bind:event="oninput" />
 
-            <button class="btn btn-primary"
-                    type="submit"
-                    disabled="@isLoading">
+            <button class="btn btn-primary" type="submit" disabled="@isLoading">
                 @(isLoading ? "Searching..." : "Search")
             </button>
         </div>
@@ -68,9 +63,7 @@
         <div class="list-group mb-3">
             @foreach (var person in people)
             {
-                <button type="button"
-                        class="list-group-item list-group-item-action"
-                        @onclick="() => SelectPerson(person)">
+                <button type="button" class="list-group-item list-group-item-action" @onclick="() => SelectPerson(person)">
 
                     <strong>
                         @person.UserName
@@ -102,16 +95,16 @@ else if (activeTab == "WishLists")
 
     <p>Search for another user's wish list.</p>
 
-    <div class="input-group mb-3">
-        <input class="form-control"
-               type="search"
-               placeholder="Search wish lists..."
-               disabled />
+    <form @onsubmit="SearchWishListsAsync" @onsubmit:preventDefault>
+        <div class="input-group mb-3">
+            <input class="form-control" type="search" placeholder="Enter a wish list name..." @bind="listSearchTerm"
+                   @bind:event="oninput" />
 
-        <button class="btn btn-primary" disabled>
-            Search
-        </button>
-    </div>
+            <button class="btn btn-primary" type="submit" disabled="@isLoading">
+                @(isLoading ? "Searching..." : "Search")
+            </button>
+        </div>
+    </form>
 
     <div class="alert alert-info">
         <strong>Coming soon</strong>
@@ -121,11 +114,61 @@ else if (activeTab == "WishLists")
             Wishlist model and page are ready.
         </p>
     </div>
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <p class="text-danger">@errorMessage</p>
+    }
+
+    @if (hasSearched && !isLoading && wishLists.Count == 0
+        && string.IsNullOrEmpty(errorMessage))
+    {
+        <p>No matching wish lists found.</p>
+    }
+
+    @if (wishLists.Count > 0)
+    {
+        <h3>Search results</h3>
+
+        <p class="text-muted">
+            Select a wish list to view its items.
+        </p>
+
+        <div class="list-group mb-3">
+            @foreach (var list in wishLists)
+            {
+                <button type="button" class="list-group-item list-group-item-action" @onclick="() => SelectWishList(list)">
+
+                    <div>
+                        <strong>@list.ListName</strong>
+                        <small class="text-muted ms-2">
+                            by @list.OwnerUserName (@list.ItemCount @(list.ItemCount == 1 ? "item" : "items"))
+                        </small>
+                        <span class="float-end text-primary">
+                            Select →
+                        </span>
+                    </div>
+                </button>
+            }
+        </div>
+    }
+
+    @if (selectedWishList != null)
+    {
+        <div class="alert alert-info mt-3">
+            <strong>@selectedWishList.ListName selected!</strong>
+
+            <p class="mb-0">
+                Wishlist navigation for @selectedWishList.OwnerUserName's list will be connected once the
+                Wishlist page and route are finalised with Kelsey.
+            </p>
+        </div>
+    }
 }
 
 @code {
     private string activeTab = "People";
     private string searchTerm = string.Empty;
+    private string listSearchTerm = string.Empty;
 
     private bool isLoading;
     private bool hasSearched;
@@ -133,14 +176,18 @@ else if (activeTab == "WishLists")
     private string errorMessage = string.Empty;
 
     private List<PersonSearchResult> people = new();
+    private List<WishListSearchResult> wishLists = new();
 
     private PersonSearchResult? selectedPerson;
+    private WishListSearchResult? selectedWishList;
 
     private void SelectTab(string tab)
     {
         activeTab = tab;
         errorMessage = string.Empty;
         selectedPerson = null;
+        selectedWishList = null;
+        hasSearched = false;
     }
 
     private void SelectPerson(PersonSearchResult person)
@@ -149,6 +196,13 @@ else if (activeTab == "WishLists")
 
         // TODO: Connect to Kelsey's Wishlist page
         // using the selected person's Id once the route is confirmed.
+    }
+    private void SelectWishList(WishListSearchResult list)
+    {
+        selectedWishList = list;
+
+        // TODO: Connect to Kelsey's Wishlist page
+        // using list.UserId and list.ListName once the route is confirmed.
     }
 
     
@@ -209,10 +263,74 @@ else if (activeTab == "WishLists")
         }
     }
 
+    private async Task SearchWishListsAsync()
+    {
+        if (isLoading) return;
+
+        errorMessage = string.Empty;
+        wishLists.Clear();
+        selectedWishList = null;
+        hasSearched = false;
+
+        string term = listSearchTerm.Trim();
+
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            errorMessage = "Please enter a wish list name to search.";
+            return;
+        }
+
+        string escapedTerm = EscapeLikePattern(term);
+
+        isLoading = true;
+
+        try
+        {
+            wishLists = await (
+                from w in Db.Wishlist.AsNoTracking()
+                join u in Db.Users.AsNoTracking() on w.UserId equals u.Id
+                where !string.IsNullOrEmpty(w.ListName) &&
+                      EF.Functions.ILike(w.ListName, $"%{escapedTerm}%", "\\")
+                group w by new { w.ListName, w.UserId, u.UserName } into g
+                orderby g.Key.ListName, g.Key.UserName
+                select new WishListSearchResult
+                {
+                    ListName = g.Key.ListName!,
+                    UserId = g.Key.UserId,
+                    OwnerUserName = g.Key.UserName ?? "Unknown user",
+                    ItemCount = g.Count()
+                })
+                .Take(20)
+                .ToListAsync();
+
+            hasSearched = true;
+        }
+        catch (Exception)
+        {
+            errorMessage = "Something went wrong while searching. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static string EscapeLikePattern(string term) =>
+        term.Replace(@"\", @"\\")
+            .Replace("%", @"\%")
+            .Replace("_", @"\_");
 
     private sealed class PersonSearchResult
     {
         public string Id { get; set; } = string.Empty;
         public string UserName { get; set; } = string.Empty;
+    }
+
+    private sealed class WishListSearchResult
+    {
+        public string ListName { get; set; } = string.Empty;
+        public string UserId { get; set; } = string.Empty;
+        public string OwnerUserName { get; set; } = string.Empty;
+        public int ItemCount { get; set; }
     }
 }
