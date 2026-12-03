@@ -1,4 +1,5 @@
 ﻿@page "/auth"
+@rendermode InteractiveServer
 
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Identity
@@ -27,8 +28,42 @@ else
     <p><em>No favorite items saved yet.</em></p>
 }
 
+<hr/>
+<h3>My Wishlists - placeholder until real one is made</h3>
+@if (wishlistItems == null)
+    { <p><em>Loading wishlist...</em></p> }
+else if (!wishlistItems.Any())
+    { <p><em>No wishlist items saved yet.</em></p> }
+else
+    {
+    <table class="table">
+        <thead><tr><th>List</th><th>Item</th><th>Priority</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+        @foreach (var wish in wishlistItems)
+            {
+                <tr>
+                    <td>@wish.ListName</td>
+                    <td>@wish.Item</td>
+                    <td>@wish.Priority</td>
+                    <td>@(wish.IsReserved ? "Reserved" : "Available")</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => ToggleReserved(wish)">
+                            @(wish.IsReserved ? "Unreserve" : "Reserve")
+                        </button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteWish(wish)">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    }
+ 
+
 @code {
     private string? favoriteItems;
+    private List<Wishlist>? wishlistItems;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
@@ -47,7 +82,24 @@ else
                     .FirstOrDefaultAsync(l => l.UserId == user.Id);
 
                 favoriteItems = userLike?.TextBoxContent;
+                wishlistItems = await DbContext.Set<Wishlist>()
+                    .Where(w => w.UserId == user.Id)
+                    .OrderBy(w => w.ListName)
+                    .ThenBy(w => w.Priority)
+                    .ToListAsync();
             }
         }
+    }
+    private async Task ToggleReserved(Wishlist item)
+    {
+        item.IsReserved = !item.IsReserved;
+        DbContext.Set<Wishlist>().Update(item);
+        await DbContext.SaveChangesAsync();
+    }
+    private async Task DeleteWish(Wishlist item)
+    {
+        DbContext.Set<Wishlist>().Remove(item);
+        await DbContext.SaveChangesAsync();
+        wishlistItems?.Remove(item);
     }
 }
