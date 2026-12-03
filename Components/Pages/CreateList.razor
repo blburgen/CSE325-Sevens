@@ -1,10 +1,11 @@
 @page "/CreateList"
 @rendermode InteractiveServer
+
+@using System.Security.Claims
 @using CSE325_Sevens.Data
 @using Microsoft.AspNetCore.Authorization
-@using System.Security.Claims
+
 @attribute [Authorize]
-@inject AuthenticationStateProvider AuthStateProvider
 @inject ApplicationDbContext DbContext
 @inject NavigationManager Navigation
 
@@ -19,45 +20,62 @@
             @errorMessage
         </div>
     }
-    <EditForm Model="@wishlist" OnValidSubmit="@HandleValidSubmit">
-        <DataAnnotationsValidator />
-        <ValidationSummary />
+    @if (!string.IsNullOrEmpty(wishlist.UserId))
+    {
+        <EditForm Model="@wishlist" OnValidSubmit="@HandleValidSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
         
-        <div class="form-group">
-            <label for="item">Item</label>
-            <InputText id="item" @bind-Value="wishlist.Item" class="form-control p-2" />
-            <ValidationMessage For="@(() => wishlist.Item)" />
-        </div>
+            <div class="form-group">
+                <label for="item">Item</label>
+                <InputText id="item" @bind-Value="wishlist.Item" class="form-control p-2" />
+                <ValidationMessage For="@(() => wishlist.Item)" />
+            </div>
         
-        <div class="form-group">
-            <label for="priority">Priority</label>
-            <InputNumber id="priority" @bind-Value="wishlist.Priority" class="form-control p-2" min="1" max="5" />
-            <ValidationMessage For="@(() => wishlist.Priority)" />
-        </div>
+            <div class="form-group">
+                <label for="priority">Priority</label>
+                <InputNumber id="priority" @bind-Value="wishlist.Priority" class="form-control p-2" min="1" max="5" />
+                <ValidationMessage For="@(() => wishlist.Priority)" />
+            </div>
         
-        <div class="form-group">
-            <label for="listName">List name</label>
-            <InputText id="listName" @bind-Value="wishlist.ListName" class="form-control p-2" />
-            <ValidationMessage For="@(() => wishlist.ListName)" />
-        </div>
+            <div class="form-group">
+                <label for="listName">List name</label>
+                <InputText id="listName" @bind-Value="wishlist.ListName" class="form-control p-2" />
+                <ValidationMessage For="@(() => wishlist.ListName)" />
+            </div>
         
-        <button type="submit" class="btn btn-primary mt-3" disabled="@isSubmitting">
-            @(isSubmitting ? "Creating..." : "Create")
-        </button>
-    </EditForm>
+            <button type="submit" class="btn btn-primary mt-3" disabled="@isSubmitting">
+                @(isSubmitting ? "Creating..." : "Create")
+            </button>
+        </EditForm>
+    }
 </div>
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
     private Wishlist wishlist = new Wishlist { Priority = 3 };
     private string? errorMessage;
     private bool isSubmitting = false;
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-        var user = authState.User;
+        if (AuthStateTask is null)
+        {
+            errorMessage = "Authentication state is unavailable.";
+            return;
+        }
 
-        wishlist.UserId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+        var authState = await AuthStateTask;
+        var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            errorMessage = "Unable to verify your user session. Please log in again.";
+            return;
+        }
+        
+        wishlist.UserId = userId ?? string.Empty;
     }
 
     private async Task HandleValidSubmit()
