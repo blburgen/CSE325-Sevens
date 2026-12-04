@@ -16,6 +16,7 @@
 
 <h1>You are authenticated</h1>
 
+@* Displays the authenticated user's greeting and saved favorite items *@
 <AuthorizeView>
     <p>Hello @context.User.Identity?.Name!</p>
 </AuthorizeView>
@@ -30,6 +31,7 @@ else
 }
 
 <hr />
+@* Renders the user's wishlist items for the specified list name, or shows a loading/empty state *@
 <h3>My Wishlists - @Id</h3>
 @if (wishlistItems == null)
 {
@@ -42,6 +44,7 @@ else if (!wishlistItems.Any())
 }
 else
 {
+    @* Table listing each wishlist item with its priority, reservation status, and action buttons *@
     <table class="table">
         <thead>
             <tr>
@@ -59,7 +62,8 @@ else
                     <td>@wish.Priority</td>
                     <td>@(wish.IsReserved ? "Reserved" : "Available")</td>
                     <td>
-                        <a href="/EditItem/@wish.Id?returnUrl=@Uri.EscapeDataString($"/EditList/{Id}")" class="btn btn-sm btn-outline-primary me-1">
+                        <a href="/EditItem/@wish.Id?returnUrl=@Uri.EscapeDataString($"/EditList/{Id}")"
+                           class="btn btn-sm btn-outline-primary me-1">
                             Edit
                         </a>
                         <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => ToggleReserved(wish)">
@@ -74,19 +78,26 @@ else
         </tbody>
     </table>
 }
+
+@* Navigation link to add a new item to a list *@
 <div class="mt-3">
     <a href="/createlist" class="btn btn-primary">Create New List Item</a>
 </div>
 
 @code {
+    // Gets or sets the route parameter representing the name of the wishlist being viewed.
     [Parameter]
     public string Id { get; set; } = string.Empty;
+    
+    // Stores the user's saved favorite items text and the list of matching wishlist entries
     private string? favoriteItems;
     private List<Wishlist>? wishlistItems;
 
+    // Provides the current authentication state to identify the logged-in user
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
+    // Loads the authenticated user's favorite items and fetches their wishlist entries sorted by priority.
     protected override async Task OnInitializedAsync()
     {
         if (AuthenticationStateTask is not null)
@@ -109,12 +120,16 @@ else
             }
         }
     }
+
+    // Toggles the reservation status of a wishlist item and persists the change to the database.
     private async Task ToggleReserved(Wishlist item)
     {
         item.IsReserved = !item.IsReserved;
         DbContext.Set<Wishlist>().Update(item);
         await DbContext.SaveChangesAsync();
     }
+
+    // Deletes the specified wishlist item from the database and removes it from the local UI list.
     private async Task DeleteWish(Wishlist item)
     {
         DbContext.Set<Wishlist>().Remove(item);

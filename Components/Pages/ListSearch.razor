@@ -12,6 +12,7 @@
 
 <p>Find people and their wish lists.</p>
 
+@* Navigation tabs to switch between searching for registered users or specific wish lists *@
 <div class="mb-3">
     <button class="btn @(activeTab == "People" ? "btn-primary" : "btn-outline-primary") me-2"
             @onclick='() => SelectTab("People")'>
@@ -24,6 +25,7 @@
     </button>
 </div>
 
+@* Tab 1: People Search — allows users to search for members by username *@
 @if (activeTab == "People")
 {
     <h2>Find people</h2>
@@ -89,6 +91,8 @@
         </div>
     }
 }
+
+@* Tab 2: Wish List Search — allows users to search for wish lists by list title *@
 else if (activeTab == "WishLists")
 {
     <h2>Find wish lists</h2>
@@ -166,6 +170,7 @@ else if (activeTab == "WishLists")
 }
 
 @code {
+    // Tracks the active search tab, user search inputs, loading state, and validation errors
     private string activeTab = "People";
     private string searchTerm = string.Empty;
     private string listSearchTerm = string.Empty;
@@ -175,12 +180,14 @@ else if (activeTab == "WishLists")
 
     private string errorMessage = string.Empty;
 
+    // Stores query results and the currently selected user or wish list
     private List<PersonSearchResult> people = new();
     private List<WishListSearchResult> wishLists = new();
 
     private PersonSearchResult? selectedPerson;
     private WishListSearchResult? selectedWishList;
 
+    // Switches the active search tab and resets previous selections, error messages, and search flags.
     private void SelectTab(string tab)
     {
         activeTab = tab;
@@ -190,6 +197,7 @@ else if (activeTab == "WishLists")
         hasSearched = false;
     }
 
+    // Stores the selected user so the UI can prepare navigation to their wish list.
     private void SelectPerson(PersonSearchResult person)
     {
         selectedPerson = person;
@@ -197,6 +205,8 @@ else if (activeTab == "WishLists")
         // TODO: Connect to Kelsey's Wishlist page
         // using the selected person's Id once the route is confirmed.
     }
+
+    // Stores the selected wish list so the UI can prepare navigation to its items.
     private void SelectWishList(WishListSearchResult list)
     {
         selectedWishList = list;
@@ -205,7 +215,7 @@ else if (activeTab == "WishLists")
         // using list.UserId and list.ListName once the route is confirmed.
     }
 
-    
+    // Queries the database for up to 20 users whose usernames match the search term (case-insensitive).
     private async Task SearchPeopleAsync()
     {
         // Prevent multiple searches running simultaneously.
@@ -263,6 +273,7 @@ else if (activeTab == "WishLists")
         }
     }
 
+    // Queries and groups wish lists matching the search term, returning up to 20 lists with owner names and item counts.
     private async Task SearchWishListsAsync()
     {
         if (isLoading) return;
@@ -315,17 +326,20 @@ else if (activeTab == "WishLists")
         }
     }
 
+    // Escapes backslashes, percent signs, and underscores so PostgreSQL ILIKE treats user input literally.
     private static string EscapeLikePattern(string term) =>
         term.Replace(@"\", @"\\")
             .Replace("%", @"\%")
             .Replace("_", @"\_");
 
+    // Lightweight projection representing a user returned in people search results.
     private sealed class PersonSearchResult
     {
         public string Id { get; set; } = string.Empty;
         public string UserName { get; set; } = string.Empty;
     }
 
+    // Lightweight projection representing a grouped wish list, its owner, and total item count.
     private sealed class WishListSearchResult
     {
         public string ListName { get; set; } = string.Empty;
