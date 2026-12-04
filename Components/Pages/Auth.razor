@@ -3,6 +3,7 @@
 
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.EntityFrameworkCore
 @using CSE325_Sevens.Data
 
@@ -11,11 +12,10 @@
 @inject UserManager<ApplicationUser> UserManager
 @inject ApplicationDbContext DbContext
 
-<PageTitle>Auth</PageTitle>
+<PageTitle>My Wish Lists</PageTitle>
 
 <h1>You are authenticated</h1>
 
-@* Displays the logged-in user's greeting and saved favorite items summary *@
 <AuthorizeView>
     <p>Hello @context.User.Identity?.Name!</p>
 </AuthorizeView>
@@ -29,21 +29,25 @@ else
     <p><em>No favorite items saved yet.</em></p>
 }
 
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
 <hr />
-@* Renders all wishlist items belonging to the user, or displays a loading/empty state *@
-<h3>My Wishlists - placeholder until real one is made</h3>
+
+<h3>My Wishlists</h3>
+
 @if (wishlistItems == null)
 {
     <p><em>Loading wishlist...</em></p>
 }
 else if (!wishlistItems.Any())
 {
-
     <p><em>No wishlist items saved yet.</em></p>
 }
 else
 {
-    @* Table displaying the user's items grouped by list name with links to edit lists, edit items, toggle reservations, or delete *@
     <table class="table">
         <thead>
             <tr>
@@ -65,15 +69,27 @@ else
                     </td>
                     <td>@wish.Item</td>
                     <td>@wish.Priority</td>
-                    <td>@(wish.IsReserved ? "Reserved" : "Available")</td>
                     <td>
-                        <a href="/EditItem/@wish.Id?returnUrl=/auth" class="btn btn-sm btn-outline-primary me-1">
+                        @(wish.IsReserved ? "Reserved" : "Available")
+                    </td>
+                    <td>
+                        <a href="/EditItem/@wish.Id?returnUrl=/auth"
+                           class="btn btn-sm btn-outline-primary me-1">
                             Edit
                         </a>
-                        <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => ToggleReserved(wish)">
-                            @(wish.IsReserved ? "Unreserve" : "Reserve")
-                        </button>
-                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteWish(wish)">
+
+                        @if (wish.IsReserved && wish.UserId == currentUserId)
+                        {
+                            <button class="btn btn-sm btn-warning me-1"
+                                    disabled="@updatingItems.Contains(wish.Id)"
+                                    @onclick="() => OverrideReservation(wish)">
+                                Override Reservation
+                            </button>
+                        }
+
+                        <button class="btn btn-sm btn-danger"
+                                disabled="@updatingItems.Contains(wish.Id)"
+                                @onclick="() => DeleteWish(wish)">
                             Delete
                         </button>
                     </td>
@@ -82,58 +98,138 @@ else
         </tbody>
     </table>
 }
-@* Navigation button to create a new wishlist item *@
+
 <div class="mt-3">
-    <a href="/createlist" class="btn btn-primary">Create New List Item</a>
+    <a href="/CreateList" class="btn btn-primary">
+        Create New List Item
+    </a>
 </div>
 
 @code {
-    // Stores the user's saved favorite items text and all of their wishlist entries
     private string? favoriteItems;
     private List<Wishlist>? wishlistItems;
+    private string? errorMessage;
+    private string? currentUserId;
 
-    // Provides the current authentication state to identify the logged-in user
+    private HashSet<int> updatingItems = new();
+
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
-    // Fetches the authenticated user's favorite items and loads all of their wishlist items ordered by list name and
-    // priority.
     protected override async Task OnInitializedAsync()
     {
-        if (AuthenticationStateTask is not null)
+        try
         {
+            if (AuthenticationStateTask is null)
+            {
+                errorMessage = "Authentication state is unavailable.";
+                return;
+            }
+
             var authState = await AuthenticationStateTask;
             var user = await UserManager.GetUserAsync(authState.User);
 
-            if (user is not null)
+            if (user is null)
             {
-                var userLike = await DbContext.UserLikes
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(l => l.UserId == user.Id);
-
-                favoriteItems = userLike?.TextBoxContent;
-                wishlistItems = await DbContext.Set<Wishlist>()
-                    .Where(w => w.UserId == user.Id)
-                    .OrderBy(w => w.ListName)
-                    .ThenBy(w => w.Priority)
-                    .ToListAsync();
+                errorMessage = "Unable to identify the logged-in user.";
+                return;
             }
+
+            currentUserId = user.Id;
+
+            var userLike = await DbContext.UserLikes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(l => l.UserId == user.Id);
+
+            favoriteItems = userLike?.TextBoxContent;
+
+            wishlistItems = await DbContext.Wishlist
+                .Where(w => w.UserId == user.Id)
+                .OrderBy(w => w.ListName)
+                .ThenBy(w => w.Priority)
+                .ThenBy(w => w.Item)
+                .ToListAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to load your wish lists. Please try again.";
         }
     }
 
-    // Toggles the reservation status of a wishlist item and saves the update to the database.
-    private async Task ToggleReserved(Wishlist item)
+    private async Task OverrideReservation(Wishlist item)
     {
-        item.IsReserved = !item.IsReserved;
-        DbContext.Set<Wishlist>().Update(item);
-        await DbContext.SaveChangesAsync();
+        if (currentUserId is null ||
+            item.UserId != currentUserId ||
+            !updatingItems.Add(item.Id))
+        {
+            return;
+        }
+
+        try
+        {
+            errorMessage = null;
+
+            var itemToUpdate = await DbContext.Wishlist
+                .FirstOrDefaultAsync(w => w.Id == item.Id);
+
+            if (itemToUpdate is null || itemToUpdate.UserId != currentUserId)
+            {
+                errorMessage = "You cannot override this reservation.";
+                return;
+            }
+
+            itemToUpdate.IsReserved = false;
+            itemToUpdate.ReservedByUserId = null;
+
+            await DbContext.SaveChangesAsync();
+
+            item.IsReserved = false;
+            item.ReservedByUserId = null;
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to override the reservation. Please try again.";
+        }
+        finally
+        {
+            updatingItems.Remove(item.Id);
+        }
     }
-    
-    // Removes the selected wishlist item from both the database and the local UI collection.
+
     private async Task DeleteWish(Wishlist item)
     {
-        DbContext.Set<Wishlist>().Remove(item);
-        await DbContext.SaveChangesAsync();
-        wishlistItems?.Remove(item);
+        if (currentUserId is null ||
+            item.UserId != currentUserId ||
+            !updatingItems.Add(item.Id))
+        {
+            return;
+        }
+
+        try
+        {
+            errorMessage = null;
+
+            var itemToDelete = await DbContext.Wishlist
+                .FirstOrDefaultAsync(w => w.Id == item.Id);
+
+            if (itemToDelete is null || itemToDelete.UserId != currentUserId)
+            {
+                errorMessage = "You cannot delete this item.";
+                return;
+            }
+
+            DbContext.Wishlist.Remove(itemToDelete);
+            await DbContext.SaveChangesAsync();
+
+            wishlistItems?.Remove(item);
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to delete this item. Please try again.";
+        }
+        finally
+        {
+            updatingItems.Remove(item.Id);
+        }
     }
 }
