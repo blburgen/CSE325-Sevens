@@ -58,12 +58,21 @@
     [Parameter]
     public int Id { get; set; }
 
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
     [CascadingParameter]
     private Task<AuthenticationState>? AuthStateTask { get; set; }
 
     private Wishlist? wishlist;
     private string? errorMessage;
     private bool isSubmitting = false;
+
+    // Ensures we only redirect to local relative paths and default to "/auth"
+    private string SafeReturnUrl =>
+        !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith("/") && !ReturnUrl.StartsWith("//")
+            ? ReturnUrl
+            : "/auth";
 
     protected override async Task OnInitializedAsync()
     {
@@ -107,7 +116,7 @@
             DbContext.Wishlist.Update(wishlist);
             await DbContext.SaveChangesAsync();
 
-            Navigation.NavigateTo("/auth");
+            Navigation.NavigateTo(SafeReturnUrl);
         }
         catch (Exception ex)
         {

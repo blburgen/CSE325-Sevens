@@ -59,7 +59,7 @@ else
                     <td>@wish.Priority</td>
                     <td>@(wish.IsReserved ? "Reserved" : "Available")</td>
                     <td>
-                        <a href="/EditItem/@wish.Id" class="btn btn-sm btn-outline-primary me-1">
+                        <a href="/EditItem/@wish.Id?returnUrl=@Uri.EscapeDataString($"/EditList/{Id}")" class="btn btn-sm btn-outline-primary me-1">
                             Edit
                         </a>
                         <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => ToggleReserved(wish)">
