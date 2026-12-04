@@ -143,7 +143,7 @@ else if (activeTab == "WishLists")
                 <button type="button" class="list-group-item list-group-item-action" @onclick="() => SelectWishList(list)">
 
                     <div>
-                        <strong>@list.ListName</strong>
+                        <a href="/Reserve/@list.UserId/@Uri.EscapeDataString(@list.ListName)"><strong>@list.ListName</strong></a>
                         <small class="text-muted ms-2">
                             by @list.OwnerUserName (@list.ItemCount @(list.ItemCount == 1 ? "item" : "items"))
                         </small>
