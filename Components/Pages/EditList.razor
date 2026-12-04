@@ -1,0 +1,124 @@
+﻿@page "/EditList/{Id}"
+
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using CSE325_Sevens.Data
+
+@attribute [Authorize]
+
+@inject UserManager<ApplicationUser> UserManager
+@inject ApplicationDbContext DbContext
+
+<PageTitle>Edit List</PageTitle>
+
+<h1>You are authenticated</h1>
+
+<AuthorizeView>
+    <p>Hello @context.User.Identity?.Name!</p>
+</AuthorizeView>
+
+@if (!string.IsNullOrWhiteSpace(favoriteItems))
+{
+    <p><strong>Favorite Items:</strong> @favoriteItems</p>
+}
+else
+{
+    <p><em>No favorite items saved yet.</em></p>
+}
+
+<hr />
+<h3>My Wishlists - @Id</h3>
+@if (wishlistItems == null)
+{
+    <p><em>Loading wishlist...</em></p>
+}
+else if (!wishlistItems.Any())
+{
+
+    <p><em>No wishlist items saved yet.</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var wish in wishlistItems)
+            {
+                <tr>
+                    <td>@wish.Item</td>
+                    <td>@wish.Priority</td>
+                    <td>@(wish.IsReserved ? "Reserved" : "Available")</td>
+                    <td>
+                        <a href="/EditItem/@wish.Id" class="btn btn-sm btn-outline-primary me-1">
+                            Edit
+                        </a>
+                        <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => ToggleReserved(wish)">
+                            @(wish.IsReserved ? "Unreserve" : "Reserve")
+                        </button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteWish(wish)">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+<div class="mt-3">
+    <a href="/createlist" class="btn btn-primary">Create New List Item</a>
+</div>
+
+@code {
+    [Parameter]
+    public string Id { get; set; } = string.Empty;
+    private string? favoriteItems;
+    private List<Wishlist>? wishlistItems;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationStateTask is not null)
+        {
+            var authState = await AuthenticationStateTask;
+            var user = await UserManager.GetUserAsync(authState.User);
+
+            if (user is not null)
+            {
+
+                var userLike = await DbContext.UserLikes
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(l => l.UserId == user.Id);
+
+                favoriteItems = userLike?.TextBoxContent;
+                wishlistItems = await DbContext.Set<Wishlist>()
+                    .Where(w => w.UserId == user.Id && w.ListName == Id)
+                    .OrderBy(w => w.Priority)
+                    .ToListAsync();
+            }
+        }
+    }
+    private async Task ToggleReserved(Wishlist item)
+    {
+        item.IsReserved = !item.IsReserved;
+        DbContext.Set<Wishlist>().Update(item);
+        await DbContext.SaveChangesAsync();
+    }
+    private async Task DeleteWish(Wishlist item)
+    {
+        DbContext.Set<Wishlist>().Remove(item);
+        await DbContext.SaveChangesAsync();
+        wishlistItems?.Remove(item);
+    }
+}

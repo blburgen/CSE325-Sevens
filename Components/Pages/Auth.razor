@@ -55,7 +55,11 @@ else
             @foreach (var wish in wishlistItems)
             {
                 <tr>
-                    <td>@wish.ListName</td>
+                    <td>
+                        <a href="/EditList/@Uri.EscapeDataString(wish.ListName)">
+                            @wish.ListName
+                        </a>
+                    </td>
                     <td>@wish.Item</td>
                     <td>@wish.Priority</td>
                     <td>@(wish.IsReserved ? "Reserved" : "Available")</td>
