@@ -1,0 +1,109 @@
+﻿@page "/Reserve/{UserId}/{Id}"
+
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using CSE325_Sevens.Data
+@inject UserManager<ApplicationUser> UserManager
+@inject ApplicationDbContext DbContext
+
+<PageTitle>@(creatorName ?? "User")'s Wishlist - @Id</PageTitle>
+
+<h1>@(creatorName ?? "User")'s Wishlist - @Id</h1>
+
+@if (!string.IsNullOrWhiteSpace(favoriteItems))
+{
+    <p><strong>Favorite Items:</strong> @favoriteItems</p>
+}
+else
+{
+    <p><em>No favorite items saved yet.</em></p>
+}
+
+<hr />
+
+@* Renders the user's wishlist items for the specified list name, or shows a loading/empty state *@
+@if (wishlistItems == null)
+{
+    <p><em>Loading wishlist...</em></p>
+}
+else if (!wishlistItems.Any())
+{
+
+    <p><em>No wishlist items saved yet.</em></p>
+}
+else
+{
+    @* Table listing each wishlist item with its priority, reservation status, and action buttons *@
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var wish in wishlistItems)
+            {
+                <tr>
+                    <td>@wish.Item</td>
+                    <td>@wish.Priority</td>
+                    <td>@(wish.IsReserved ? "Reserved" : "Available")</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => ToggleReserved(wish)">
+                            @(wish.IsReserved ? "Unreserve" : "Reserve")
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    // Gets or sets the route parameter representing the username of the wishlist being viewed.
+    [Parameter]
+    public string UserId { get; set; } = string.Empty;
+
+    // Gets or sets the route parameter representing the name of the wishlist being viewed.
+    [Parameter]
+    public string Id { get; set; } = string.Empty;
+    
+    private string? creatorName;
+    // Stores the user's saved favorite items text and the list of matching wishlist entries
+    private string? favoriteItems;
+    private List<Wishlist>? wishlistItems;
+
+    // Loads the a user's favorite items and fetches their wishlist entries sorted by priority.
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(UserId))
+        {
+            var creator = await UserManager.FindByIdAsync(UserId);
+            creatorName = creator?.UserName;
+
+            var userLike = await DbContext.UserLikes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(l => l.UserId == UserId);
+
+            favoriteItems = userLike?.TextBoxContent;
+
+            wishlistItems = await DbContext.Set<Wishlist>()
+                .Where(w => w.UserId == UserId && w.ListName == Id)
+                .OrderBy(w => w.Priority)
+                .ToListAsync();
+        }
+    }
+
+    // Toggles the reservation status of a wishlist item and persists the change to the database.
+    private async Task ToggleReserved(Wishlist item)
+    {
+        item.IsReserved = !item.IsReserved;
+        DbContext.Set<Wishlist>().Update(item);
+        await DbContext.SaveChangesAsync();
+    }
+
+}
