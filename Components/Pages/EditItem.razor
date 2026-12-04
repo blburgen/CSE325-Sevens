@@ -3,8 +3,12 @@
 
 @using CSE325_Sevens.Data
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
 @using System.Security.Claims
+
 @attribute [Authorize]
+
 @inject ApplicationDbContext DbContext
 @inject NavigationManager Navigation
 
@@ -13,7 +17,7 @@
 <h1>Edit A Wish List Item</h1>
 
 <div class="col-md-4">
-    @* Displays validation, authorization, or database error alerts *@
+
     @if (!string.IsNullOrEmpty(errorMessage))
     {
         <div class="alert alert-danger" role="alert">
@@ -21,37 +25,52 @@
         </div>
     }
 
-    @* Shows a loading indicator while fetching the item, then renders the edit form *@
     @if (wishlist is null && string.IsNullOrEmpty(errorMessage))
     {
         <p><em>Loading item...</em></p>
     }
     else if (wishlist is not null)
     {
-        @* Form for editing the wishlist item's name, priority (1-5), and list assignment *@
+        @if (wishlist.IsReserved)
+        {
+            <div class="alert alert-info">
+                This item is reserved. As the wishlist owner, you can still edit it.
+            </div>
+        }
+
         <EditForm Model="@wishlist" OnValidSubmit="@HandleValidSubmit">
             <DataAnnotationsValidator />
             <ValidationSummary />
-            
-            <div class="form-group">
+
+            <div class="form-group mb-3">
                 <label for="item">Item</label>
-                <InputText id="item" @bind-Value="wishlist.Item" class="form-control p-2" />
+                <InputText id="item"
+                           @bind-Value="wishlist.Item"
+                           class="form-control p-2" />
                 <ValidationMessage For="@(() => wishlist.Item)" />
             </div>
-            
-            <div class="form-group">
+
+            <div class="form-group mb-3">
                 <label for="priority">Priority</label>
-                <InputNumber id="priority" @bind-Value="wishlist.Priority" class="form-control p-2" min="1" max="5" />
+                <InputNumber id="priority"
+                             @bind-Value="wishlist.Priority"
+                             class="form-control p-2"
+                             min="1"
+                             max="5" />
                 <ValidationMessage For="@(() => wishlist.Priority)" />
             </div>
-            
-            <div class="form-group">
+
+            <div class="form-group mb-3">
                 <label for="listName">List name</label>
-                <InputText id="listName" @bind-Value="wishlist.ListName" class="form-control p-2" />
+                <InputText id="listName"
+                           @bind-Value="wishlist.ListName"
+                           class="form-control p-2" />
                 <ValidationMessage For="@(() => wishlist.ListName)" />
             </div>
-            
-            <button type="submit" class="btn btn-primary mt-3" disabled="@isSubmitting">
+
+            <button type="submit"
+                    class="btn btn-primary mt-3"
+                    disabled="@isSubmitting">
                 @(isSubmitting ? "Saving..." : "Save Changes")
             </button>
         </EditForm>
@@ -59,31 +78,26 @@
 </div>
 
 @code {
-    // Gets or sets the primary key ID of the wishlist item to edit.
     [Parameter]
     public int Id { get; set; }
 
-    // Gets or sets the optional query parameter specifying where to redirect after saving.
     [SupplyParameterFromQuery]
     public string? ReturnUrl { get; set; }
 
-    // Provides the current authentication state to verify item ownership
     [CascadingParameter]
     private Task<AuthenticationState>? AuthStateTask { get; set; }
 
-    // Holds the loaded wishlist item, any error messages, and the form submission state
     private Wishlist? wishlist;
     private string? errorMessage;
-    private bool isSubmitting = false;
+    private bool isSubmitting;
 
-    // Validates that the ReturnUrl is a safe local relative path to prevent open redirect attacks.
-    // Ensures we only redirect to local relative paths and default to "/auth"
     private string SafeReturnUrl =>
-        !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith("/") && !ReturnUrl.StartsWith("//")
+        !string.IsNullOrWhiteSpace(ReturnUrl) &&
+        ReturnUrl.StartsWith("/") &&
+        !ReturnUrl.StartsWith("//")
             ? ReturnUrl
             : "/auth";
 
-    // Authenticates the user, retrieves the wishlist item by ID, and verifies ownership before rendering the form.
     protected override async Task OnInitializedAsync()
     {
         if (AuthStateTask is null)
@@ -93,14 +107,16 @@
         }
 
         var authState = await AuthStateTask;
-        var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        var userId = authState.User
+            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
         if (string.IsNullOrEmpty(userId))
         {
             errorMessage = "Unable to verify your user session. Please log in again.";
             return;
         }
 
-        // FindAsync looks up directly by primary key without LINQ ambiguity
         var item = await DbContext.Wishlist.FindAsync(Id);
 
         if (item is null || item.UserId != userId)
@@ -112,31 +128,65 @@
         wishlist = item;
     }
 
-    // Saves updates to the wishlist item in the database and redirects to the safe return URL.
     private async Task HandleValidSubmit()
     {
-
-        if (wishlist is null) return;
+        if (wishlist is null || isSubmitting)
+            return;
 
         try
         {
             isSubmitting = true;
             errorMessage = null;
 
-            // Update the existing entity instead of adding a new one
-            DbContext.Wishlist.Update(wishlist);
+            if (AuthStateTask is null)
+            {
+                errorMessage = "Authentication state is unavailable.";
+                return;
+            }
+
+            var authState = await AuthStateTask;
+
+            var userId = authState.User
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userId))
+            {
+                errorMessage = "You must be logged in to edit this item.";
+                return;
+            }
+
+            var itemToUpdate = await DbContext.Wishlist
+                .FirstOrDefaultAsync(w => w.Id == Id);
+
+            if (itemToUpdate is null)
+            {
+                errorMessage = "This wishlist item could not be found.";
+                return;
+            }
+
+            if (itemToUpdate.UserId != userId)
+            {
+                errorMessage = "You do not have permission to edit this item.";
+                return;
+            }
+
+            // Update editable fields only.
+            // Preserve reservation information.
+            itemToUpdate.Item = wishlist.Item;
+            itemToUpdate.Priority = wishlist.Priority;
+            itemToUpdate.ListName = wishlist.ListName;
+
             await DbContext.SaveChangesAsync();
 
             Navigation.NavigateTo(SafeReturnUrl);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            errorMessage = $"Error updating wishlist: {ex.Message}";
+            errorMessage = "An error occurred while updating the wishlist item. Please try again.";
         }
         finally
         {
             isSubmitting = false;
         }
-
     }
 }
