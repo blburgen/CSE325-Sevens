@@ -15,6 +15,7 @@
 
 <h1>You are authenticated</h1>
 
+@* Displays the logged-in user's greeting and saved favorite items summary *@
 <AuthorizeView>
     <p>Hello @context.User.Identity?.Name!</p>
 </AuthorizeView>
@@ -29,6 +30,7 @@ else
 }
 
 <hr />
+@* Renders all wishlist items belonging to the user, or displays a loading/empty state *@
 <h3>My Wishlists - placeholder until real one is made</h3>
 @if (wishlistItems == null)
 {
@@ -41,6 +43,7 @@ else if (!wishlistItems.Any())
 }
 else
 {
+    @* Table displaying the user's items grouped by list name with links to edit lists, edit items, toggle reservations, or delete *@
     <table class="table">
         <thead>
             <tr>
@@ -79,17 +82,22 @@ else
         </tbody>
     </table>
 }
+@* Navigation button to create a new wishlist item *@
 <div class="mt-3">
     <a href="/createlist" class="btn btn-primary">Create New List Item</a>
 </div>
 
 @code {
+    // Stores the user's saved favorite items text and all of their wishlist entries
     private string? favoriteItems;
     private List<Wishlist>? wishlistItems;
 
+    // Provides the current authentication state to identify the logged-in user
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
+    // Fetches the authenticated user's favorite items and loads all of their wishlist items ordered by list name and
+    // priority.
     protected override async Task OnInitializedAsync()
     {
         if (AuthenticationStateTask is not null)
@@ -112,12 +120,16 @@ else
             }
         }
     }
+
+    // Toggles the reservation status of a wishlist item and saves the update to the database.
     private async Task ToggleReserved(Wishlist item)
     {
         item.IsReserved = !item.IsReserved;
         DbContext.Set<Wishlist>().Update(item);
         await DbContext.SaveChangesAsync();
     }
+    
+    // Removes the selected wishlist item from both the database and the local UI collection.
     private async Task DeleteWish(Wishlist item)
     {
         DbContext.Set<Wishlist>().Remove(item);

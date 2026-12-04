@@ -14,14 +14,18 @@
 <h1>Create A Wish List</h1>
 
 <div class="col-md-4">
+    @* Displays authentication or database save error messages *@
     @if (!string.IsNullOrEmpty(errorMessage))
     {
         <div class="alert alert-danger" role="alert">
             @errorMessage
         </div>
     }
+
+    @* Renders the creation form once the current user's ID has been verified *@
     @if (!string.IsNullOrEmpty(wishlist.UserId))
     {
+        @* Form for adding a new wishlist item with a name, priority (1-5), and list title *@
         <EditForm Model="@wishlist" OnValidSubmit="@HandleValidSubmit">
             <DataAnnotationsValidator />
             <ValidationSummary />
@@ -52,12 +56,16 @@
 </div>
 
 @code {
+    // Provides the current authentication state to retrieve the logged-in user's ID
     [CascadingParameter]
     private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    // Initializes a new wishlist entry with a default medium priority of 3, plus UI state flags
     private Wishlist wishlist = new Wishlist { Priority = 3 };
     private string? errorMessage;
     private bool isSubmitting = false;
 
+    // Verifies the user's session on load and assigns their UserId to the new wishlist item.
     protected override async Task OnInitializedAsync()
     {
         if (AuthStateTask is null)
@@ -78,6 +86,7 @@
         wishlist.UserId = userId ?? string.Empty;
     }
 
+    // Validates ownership, saves the new wishlist item to the database, and redirects to "/auth".
     private async Task HandleValidSubmit()
     {
 

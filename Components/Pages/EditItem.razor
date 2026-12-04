@@ -13,18 +13,22 @@
 <h1>Edit A Wish List Item</h1>
 
 <div class="col-md-4">
+    @* Displays validation, authorization, or database error alerts *@
     @if (!string.IsNullOrEmpty(errorMessage))
     {
         <div class="alert alert-danger" role="alert">
             @errorMessage
         </div>
     }
+
+    @* Shows a loading indicator while fetching the item, then renders the edit form *@
     @if (wishlist is null && string.IsNullOrEmpty(errorMessage))
     {
         <p><em>Loading item...</em></p>
     }
     else if (wishlist is not null)
     {
+        @* Form for editing the wishlist item's name, priority (1-5), and list assignment *@
         <EditForm Model="@wishlist" OnValidSubmit="@HandleValidSubmit">
             <DataAnnotationsValidator />
             <ValidationSummary />
@@ -55,25 +59,31 @@
 </div>
 
 @code {
+    // Gets or sets the primary key ID of the wishlist item to edit.
     [Parameter]
     public int Id { get; set; }
 
+    // Gets or sets the optional query parameter specifying where to redirect after saving.
     [SupplyParameterFromQuery]
     public string? ReturnUrl { get; set; }
 
+    // Provides the current authentication state to verify item ownership
     [CascadingParameter]
     private Task<AuthenticationState>? AuthStateTask { get; set; }
 
+    // Holds the loaded wishlist item, any error messages, and the form submission state
     private Wishlist? wishlist;
     private string? errorMessage;
     private bool isSubmitting = false;
 
+    // Validates that the ReturnUrl is a safe local relative path to prevent open redirect attacks.
     // Ensures we only redirect to local relative paths and default to "/auth"
     private string SafeReturnUrl =>
         !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith("/") && !ReturnUrl.StartsWith("//")
             ? ReturnUrl
             : "/auth";
 
+    // Authenticates the user, retrieves the wishlist item by ID, and verifies ownership before rendering the form.
     protected override async Task OnInitializedAsync()
     {
         if (AuthStateTask is null)
@@ -102,6 +112,7 @@
         wishlist = item;
     }
 
+    // Saves updates to the wishlist item in the database and redirects to the safe return URL.
     private async Task HandleValidSubmit()
     {
 
