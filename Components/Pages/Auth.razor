@@ -1,11 +1,12 @@
 ﻿@page "/auth"
 @rendermode InteractiveServer
 
-@using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Identity
-@using Microsoft.AspNetCore.Components.Authorization
-@using Microsoft.EntityFrameworkCore
 @using CSE325_Sevens.Data
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.IdentityModel.Tokens
 
 @attribute [Authorize]
 
@@ -89,7 +90,7 @@ else
 
                         <button class="btn btn-sm btn-danger"
                                 disabled="@updatingItems.Contains(wish.Id)"
-                                @onclick="() => DeleteWish(wish)">
+                                @onclick="() => pendingDelete = wish">
                             Delete
                         </button>
                     </td>
@@ -105,7 +106,20 @@ else
     </a>
 </div>
 
+<ConfirmDialog IsOpen="pendingDelete is not null"
+    Message="@($"Delete \"{pendingDelete?.Item}\"? This can't be undone.")"
+    OnConfirm="ConfirmDeleteAsync"
+    OnCancel="() => pendingDelete = null" />
+
 @code {
+    private Wishlist? pendingDelete;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        var item = pendingDelete!;
+        pendingDelete = null;
+        await DeleteWish(item);
+    }
     private string? favoriteItems;
     private List<Wishlist>? wishlistItems;
     private string? errorMessage;

@@ -86,7 +86,7 @@ else
 
                         <button class="btn btn-sm btn-danger"
                                 disabled="@updatingItems.Contains(wish.Id)"
-                                @onclick="() => DeleteWish(wish)">
+                                @onclick="() => pendingDelete = wish">
                             Delete
                         </button>
                     </td>
@@ -102,7 +102,21 @@ else
     </a>
 </div>
 
+<ConfirmDialog IsOpen="pendingDelete is not null"
+    Message="@($"Delete \"{pendingDelete?.Item}\"? This can't be undone.")"
+    OnConfirm="ConfirmDeleteAsync"
+    OnCancel="() => pendingDelete = null" />
+
 @code {
+    private Wishlist? pendingDelete;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        var item = pendingDelete!;
+        pendingDelete = null;
+        await DeleteWish(item);
+    }
+
     [Parameter]
     public string Id { get; set; } = string.Empty;
 
