@@ -44,7 +44,7 @@
         var user = await UserManager.GetUserAsync(HttpContext.User);
         if (user is null)
         {
-            RedirectManager.RedirectTo("Account/InvalidUser");
+            RedirectManager.RedirectTo("/");
         }
     }
 }
