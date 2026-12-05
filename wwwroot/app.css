@@ -1,19 +1,45 @@
+:root {
+    --christmas-green: #386641;
+    --christmas-green-light: #6a994e; 
+    --christmas-red: #bc4749;
+}
+
 html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 a, .btn-link {
-    color: #00406d;
+    color: var(--christmas-green);
 }
 
 .btn-primary {
-    color: #fff;
-    background-color: #0a2c4e;
-    border-color: #1861ac;
+    --bs-btn-bg: var(--christmas-green);
+    --bs-btn-border-color: var(--christmas-green);
+    --bs-btn-hover-bg: var(--christmas-green-light);
+    --bs-btn-hover-border-color: var(--christmas-green-light);
+    --bs-btn-active-bg: var(--christmas-green);
+    --bs-btn-active-border-color: var(--christmas-green);
+    --bs-btn-disabled-bg: var(--christmas-green);
+    --bs-btn-disabled-border-color: var(--christmas-green);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--christmas-green);
+    --bs-btn-border-color: var(--christmas-green);
+    --bs-btn-hover-bg: var(--christmas-green-light);
+    --bs-btn-hover-border-color: var(--christmas-green-light);
+    --bs-btn-active-bg: var(--christmas-green);
+    --bs-btn-active-border-color: var(--christmas-green);
+}
+
+.nav-pills {
+    --bs-nav-link-color: var(--christmas-green);
+    --bs-nav-link-hover-color: var(--christmas-green-light);
+    --bs-nav-pills-link-active-bg: var(--christmas-green);
 }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem var(--christmas-red);
 }
 
 .content {
