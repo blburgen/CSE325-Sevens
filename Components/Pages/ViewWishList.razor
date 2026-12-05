@@ -10,8 +10,6 @@
 @using System.Security.Claims
 @using CSE325_Sevens.Data
 
-@attribute [Authorize]
-
 @inject ApplicationDbContext DbContext
 @inject UserManager<ApplicationUser> UserManager
 
@@ -36,6 +34,13 @@ else
     </h3>
 
     <p>Wish lists belonging to <strong>@ownerUserName</strong></p>
+
+    @if (!IsAuthenticated)
+    {
+        <div class="alert alert-info">
+            You cannot reserve an item without logging in.
+        </div>
+    }
 
     @if (!wishlistItems.Any())
     {
@@ -79,19 +84,19 @@ else
                                         Saving...
                                     </button>
                                 }
+                                else if (!IsAuthenticated)
+                                {
+                                    <span class="text-muted">Log in to reserve</span>
+                                }
                                 else if (!item.IsReserved && !IsOwner)
                                 {
-                                    <button type="button"
-                                            class="btn btn-sm btn-primary"
-                                            @onclick="() => ReserveAsync(item)">
+                                    <button type="button" class="btn btn-sm btn-primary" @onclick="() => ReserveAsync(item)">
                                         Reserve
                                     </button>
                                 }
                                 else if (item.IsReserved && (IsOwner || item.ReservedByUserId == currentUserId))
                                 {
-                                    <button type="button"
-                                            class="btn btn-sm btn-outline-secondary"
-                                            @onclick="() => UnreserveAsync(item)">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => UnreserveAsync(item)">
                                         @(IsOwner && item.ReservedByUserId != currentUserId
                                             ? "Override Reservation"
                                             : "Unreserve")
@@ -147,26 +152,18 @@ else
     private string errorMessage = string.Empty;
     private string actionMessage = string.Empty;
 
-    private bool IsOwner => currentUserId == UserId;
+    private bool IsAuthenticated => !string.IsNullOrEmpty(currentUserId);
+    private bool IsOwner => IsAuthenticated && currentUserId == UserId;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            if (AuthenticationStateTask is null)
+            if (AuthenticationStateTask is not null)
             {
-                errorMessage = "Authentication state is unavailable.";
-                return;
-            }
-
-            var authState = await AuthenticationStateTask;
-            currentUserId = authState.User
-                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
-            if (string.IsNullOrEmpty(currentUserId))
-            {
-                errorMessage = "Unable to verify your login.";
-                return;
+                var authState = await AuthenticationStateTask;
+                currentUserId = authState.User
+                    .FindFirst(ClaimTypes.NameIdentifier)?.Value;
             }
 
             var owner = await UserManager.FindByIdAsync(UserId);
