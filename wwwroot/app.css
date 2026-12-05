@@ -30,7 +30,6 @@ a, .btn-link {
     --bs-btn-hover-border-color: var(--christmas-green-light);
     --bs-btn-active-bg: var(--christmas-green);
     --bs-btn-active-border-color: var(--christmas-green);
-    --bs-btn-active-color: var(--christmas-cream);
 }
 
 .nav-pills {
