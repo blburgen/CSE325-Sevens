@@ -35,6 +35,15 @@ else
 
     <p>Wish lists belonging to <strong>@ownerUserName</strong></p>
 
+    @if (!string.IsNullOrWhiteSpace(favoriteItems))
+    {
+        <p><strong>Favorite Items:</strong> @favoriteItems</p>
+    }
+    else
+    {
+        <p><em>No favorite items saved yet.</em></p>
+    }
+
     @if (!IsAuthenticated)
     {
         <div class="alert alert-info">
@@ -142,6 +151,7 @@ else
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
+    private string? favoriteItems;
     private string ownerUserName = string.Empty;
     private string? currentUserId;
 
@@ -199,6 +209,13 @@ else
             query = query.Where(w => w.ListName == ListName);
         }
 
+        var userLike = await DbContext.UserLikes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(l => l.UserId == UserId);
+
+        favoriteItems = userLike?.TextBoxContent;
+
+
         wishlistItems = await query
             .OrderBy(w => w.ListName)
             .ThenBy(w => w.Priority)
@@ -220,6 +237,12 @@ else
         {
             actionMessage = string.Empty;
 
+            var userLike = await DbContext.UserLikes
+                            .AsNoTracking()
+                            .FirstOrDefaultAsync(l => l.UserId == UserId);
+
+            favoriteItems = userLike?.TextBoxContent;
+            
             int updated = await DbContext.Wishlist
                 .Where(w => w.Id == item.Id &&
                             w.UserId == UserId &&
